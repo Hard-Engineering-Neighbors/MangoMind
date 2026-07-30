@@ -41,7 +41,7 @@ MOVEMENT_SETS = {
             [32.99, 62.9, 8.56, 24.99],
             [0.0, 0.0, 0.0, 0.0],
         ],
-        "delay": 3.50 # Configure: seconds from camera center to Bin 3
+        "delay": 3.00 # Configure: seconds from camera center to Bin 3
     },
 }
 
