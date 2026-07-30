@@ -1,0 +1,13 @@
+train: train/images
+val: valid/images
+test: test/images
+
+nc: 5
+names: ['defect_cosmetic', 'defect_critical', 'defect_lenticel', 'defect_necrotic', 'whole_mango']
+
+roboflow:
+  workspace: ethans-workspace-ketds
+  project: mangosort-v2
+  version: dataset
+  license: CC BY 4.0
+  url: https://universe.roboflow.com/ethans-workspace-ketds/mangosort-v2/dataset/dataset
