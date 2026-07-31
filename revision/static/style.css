@@ -4,41 +4,45 @@
    Fully responsive: uses vw/vh so it fills any 16:9 screen without scrolling.
 ───────────────────────────────────────────────────────────────────────── */
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
 }
 
 :root {
-    --gold:          #F7C84A;
-    --gold-dark:     #C48B00;
-    --text-dark:     #3B2300;
-    --text-mid:      #6B4100;
+    --gold: #F7C84A;
+    --gold-dark: #C48B00;
+    --text-dark: #3B2300;
+    --text-mid: #6B4100;
 
     /* Glass panel appearance */
-    --glass:         rgba(255, 255, 255, 0.22);
-    --glass-border:  rgba(255, 255, 255, 0.60);
-    --glass-blur:    22px;
-    --glass-shadow:  0 8px 40px rgba(0,0,0,0.18);
-    --radius:        2.4vw;   /* scales with viewport */
+    --glass: rgba(255, 255, 255, 0.22);
+    --glass-border: rgba(255, 255, 255, 0.60);
+    --glass-blur: 22px;
+    --glass-shadow: 0 8px 40px rgba(0, 0, 0, 0.18);
+    --radius: 2.4vw;
+    /* scales with viewport */
 
     /* Class accent colours */
-    --col-extra:     #1EC76F;
-    --col-class1:    #F7C84A;
-    --col-class2:    #FFA630;
-    --col-class3:    #FF6B6B;
-    --col-process:   #C95CFF;
+    --col-extra: #1EC76F;
+    --col-class1: #3B82F6;
+    --col-class2: #FFA630;
+    --col-class3: #FF6B6B;
+    --col-process: #EF4444;
 
     --font: 'Google Sans', 'Nunito', system-ui, sans-serif;
 }
 
-html, body {
+html,
+body {
     width: 100vw;
     height: 100vh;
     overflow: hidden;
     font-family: var(--font);
-    background: #D4830A;
+    background: #ffffff;
 }
 
 /* ── Background ─────────────────────────────────────────────────── */
@@ -47,6 +51,7 @@ html, body {
     inset: 0;
     background: url('/static/mango_bg.png') center / cover no-repeat;
     z-index: 0;
+    opacity: 0.75;
 }
 
 /* ── Header ─────────────────────────────────────────────────────── */
@@ -67,16 +72,17 @@ html, body {
     border: 1.5px solid rgba(255, 255, 255, 0.65);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border-radius: 2vw;
-    padding: 1vh 2.2vw;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+    border-radius: 6vw;
+    padding: 0.5vh 2.2vw;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.10);
+    margin-top: 20vh;
 }
 
 .logo {
-    height: clamp(44px, 7.5vh, 90px);
+    height: clamp(100px, 7.5vh, 90px);
     width: auto;
     object-fit: contain;
-    filter: drop-shadow(0 2px 8px rgba(180,120,0,0.3));
+    filter: drop-shadow(0 2px 8px rgba(180, 120, 0, 0.3));
     /* The PNG image has extra transparent space on top, so we nudge it up to visually center it */
     transform: translateY(-8%);
 }
@@ -85,8 +91,8 @@ html, body {
     display: flex;
     align-items: center;
     gap: 0.6vw;
-    background: rgba(255,255,255,0.28);
-    border: 1.5px solid rgba(255,255,255,0.65);
+    background: rgba(255, 255, 255, 0.28);
+    border: 1.5px solid rgba(255, 255, 255, 0.65);
     backdrop-filter: blur(12px);
     border-radius: 999px;
     padding: 0.5vh 1.6vw;
@@ -100,17 +106,34 @@ html, body {
     flex-shrink: 0;
     transition: background 0.4s;
 }
-.status-dot.live    { background: var(--col-extra);  box-shadow: 0 0 7px var(--col-extra); }
-.status-dot.sorting { background: var(--col-class3); box-shadow: 0 0 7px var(--col-class3); animation: blink .7s infinite alternate; }
+
+.status-dot.live {
+    background: var(--col-extra);
+    box-shadow: 0 0 7px var(--col-extra);
+}
+
+.status-dot.sorting {
+    background: var(--col-class3);
+    box-shadow: 0 0 7px var(--col-class3);
+    animation: blink .7s infinite alternate;
+}
 
 .status-label {
     color: #fff;
-    font-size: clamp(12px, 0.95vw, 18px);
+    font-size: clamp(12px, 4vw, 18px);
     font-weight: 600;
     white-space: nowrap;
 }
 
-@keyframes blink { from { opacity:1 } to { opacity:.4 } }
+@keyframes blink {
+    from {
+        opacity: 1
+    }
+
+    to {
+        opacity: .4
+    }
+}
 
 /* ── Main two-column area ────────────────────────────────────────── */
 /* 
@@ -123,6 +146,13 @@ html, body {
 */
 :root {
     --panel-h: 29.25vw;
+    /*
+      Right column natural height:
+        counter card  = border(4px) + padding(1.9vh) + num(2.4vw) + gap(0.3vh) + label(0.75vw)
+        video-col gap = 1.2vh
+        video panel   = 29.25vw
+    */
+    --logs-h: calc(4px + 2.2vh + 3.15vw + 1.2vh + var(--panel-h));
 }
 
 .main {
@@ -135,7 +165,8 @@ html, body {
     grid-template-columns: 52vw 1fr;
     gap: 2vw;
     padding: 0 3.5vw 6vh;
-    align-items: start;   /* panels size themselves, grid does NOT stretch them */
+    align-items: end;
+    /* both columns sit at the bottom of the grid row */
 }
 
 /* ── Shared glass panel ──────────────────────────────────────────── */
@@ -145,7 +176,7 @@ html, body {
     backdrop-filter: blur(var(--glass-blur));
     -webkit-backdrop-filter: blur(var(--glass-blur));
     border-radius: var(--radius);
-    box-shadow: var(--glass-shadow), inset 0 1.5px 0 rgba(255,255,255,0.35);
+    box-shadow: var(--glass-shadow), inset 0 1.5px 0 rgba(255, 255, 255, 0.35);
     overflow: hidden;
 }
 
@@ -154,9 +185,10 @@ html, body {
     display: flex;
     flex-direction: column;
     padding: 2.4vh 2vw 2vh;
-    height: var(--panel-h);      /* fixed — never grows */
-    max-height: var(--panel-h);
-    overflow: hidden;            /* any overflow is clipped, list inside scrolls */
+    height: var(--logs-h);
+    /* fixed — matches right column exactly */
+    max-height: var(--logs-h);
+    overflow: hidden;
 }
 
 /* "LOGS" golden pill title */
@@ -165,6 +197,7 @@ html, body {
     justify-content: center;
     margin-bottom: 1.8vh;
 }
+
 .logs-title {
     background: linear-gradient(180deg, #FFE380 0%, var(--gold) 100%);
     color: var(--text-dark);
@@ -173,7 +206,7 @@ html, body {
     letter-spacing: 0.2em;
     padding: 0.55vh 4.5vw;
     border-radius: 999px;
-    box-shadow: 0 3px 12px rgba(180,120,0,0.35);
+    box-shadow: 0 3px 12px rgba(180, 120, 0, 0.35);
     user-select: none;
 }
 
@@ -181,7 +214,7 @@ html, body {
 .table-head {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    background: rgba(255,255,255,0.38);
+    background: rgba(255, 255, 255, 0.38);
     border-radius: 1vw;
     padding: 0.9vh 1.4vw;
     margin-bottom: 1.2vh;
@@ -195,19 +228,30 @@ html, body {
 /* Scrollable log list */
 .log-list {
     flex: 1;
+    min-height: 0;
+    /* allows flex child to shrink below content size */
     overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 0.65vh;
 }
 
-.log-list::-webkit-scrollbar { width: 4px; }
-.log-list::-webkit-scrollbar-track { background: transparent; }
-.log-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 99px; }
+.log-list::-webkit-scrollbar {
+    width: 4px;
+}
+
+.log-list::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.log-list::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 99px;
+}
 
 .log-empty {
     text-align: center;
-    color: rgba(60,30,0,0.5);
+    color: rgba(60, 30, 0, 0.5);
     font-style: italic;
     margin-top: 3vh;
     font-size: clamp(12px, 0.95vw, 18px);
@@ -220,25 +264,40 @@ html, body {
     align-items: center;
     padding: 0.95vh 1.4vw;
     border-radius: 0.9vw;
-    background: rgba(255,255,255,0.14);
+    background: rgba(255, 255, 255, 0.14);
     border-left: 0.35vw solid var(--gold);
     color: var(--text-dark);
-    animation: slideIn 0.35s cubic-bezier(.34,1.56,.64,1);
+    animation: slideIn 0.35s cubic-bezier(.34, 1.56, .64, 1);
     transition: background 0.2s;
 }
-.log-row:hover { background: rgba(255,255,255,0.28); }
+
+.log-row:hover {
+    background: rgba(255, 255, 255, 0.28);
+}
 
 /* class-coloured left border */
-.log-row.extra-class    { border-left-color: var(--col-extra); }
-.log-row.class-i        { border-left-color: var(--col-class1); }
-.log-row.class-ii       { border-left-color: var(--col-class2); }
-.log-row.for-processing { border-left-color: var(--col-process); }
+.log-row.extra-class {
+    border-left-color: var(--col-extra);
+}
+
+.log-row.class-i {
+    border-left-color: var(--col-class1);
+}
+
+.log-row.class-ii {
+    border-left-color: var(--col-class2);
+}
+
+.log-row.for-processing {
+    border-left-color: var(--col-process);
+}
 
 .log-class {
     font-size: clamp(12px, 1.0vw, 20px);
     font-weight: 800;
     color: var(--text-dark);
 }
+
 .log-time {
     font-size: clamp(11px, 0.88vw, 17px);
     font-weight: 500;
@@ -246,13 +305,21 @@ html, body {
 }
 
 @keyframes slideIn {
-    from { opacity:0; transform:translateY(-10px) scale(.97); }
-    to   { opacity:1; transform:translateY(0)     scale(1); }
+    from {
+        opacity: 0;
+        transform: translateY(-10px) scale(.97);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
 }
 
 /* ── VIDEO panel ─────────────────────────────────────────────────── */
 .video-panel {
-    height: var(--panel-h);      /* fixed — never grows */
+    height: var(--panel-h);
+    /* fixed — never grows */
     max-height: var(--panel-h);
     display: flex;
     align-items: stretch;
@@ -264,7 +331,107 @@ html, body {
 .video-panel img {
     width: 100%;
     height: 100%;
-    object-fit: cover;    /* fill the 4:3 box, crop top/bottom slivers if needed */
+    object-fit: cover;
+    /* fill the 4:3 box, crop top/bottom slivers if needed */
     border-radius: calc(var(--radius) - 2px);
     display: block;
+}
+
+/* ── Video column (counters + feed stacked) ──────────────────── */
+.video-col {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2vh;
+}
+
+/* ── Counters row ────────────────────────────────────────────── */
+.counters-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.9vw;
+}
+
+.counter-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3vh;
+    padding: 1.0vh 0.6vw 0.9vh;
+    border-radius: 1.4vw;
+    background: rgba(255, 255, 255, 0.22);
+    border: 2px solid rgba(255, 255, 255, 0.60);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    box-shadow: 0 6px 28px rgba(0, 0, 0, 0.14), inset 0 1.5px 0 rgba(255, 255, 255, 0.35);
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.15s ease;
+}
+
+/* Coloured accent bar at the top of each card */
+.counter-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    border-radius: 1.4vw 1.4vw 0 0;
+}
+
+.counter-card.extra-class::before {
+    background: var(--col-extra);
+    box-shadow: 0 0 8px var(--col-extra);
+}
+
+.counter-card.class-i::before {
+    background: var(--col-class1);
+    box-shadow: 0 0 8px var(--col-class1);
+}
+
+.counter-card.class-ii::before {
+    background: var(--col-class2);
+    box-shadow: 0 0 8px var(--col-class2);
+}
+
+.counter-card.for-processing::before {
+    background: var(--col-process);
+    box-shadow: 0 0 8px var(--col-process);
+}
+
+.counter-num {
+    font-size: clamp(22px, 2.4vw, 48px);
+    font-weight: 900;
+    color: #1a1a1a;
+    line-height: 1;
+    letter-spacing: -0.02em;
+}
+
+.counter-lbl {
+    font-size: clamp(9px, 0.75vw, 14px);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #1a1a1a;
+    white-space: nowrap;
+}
+
+/* Bump animation when the counter increments */
+@keyframes counterBump {
+    0% {
+        transform: scale(1);
+    }
+
+    40% {
+        transform: scale(1.18);
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}
+
+.counter-card.bump {
+    animation: counterBump 0.35s cubic-bezier(.34, 1.56, .64, 1);
 }

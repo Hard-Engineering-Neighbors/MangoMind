@@ -250,8 +250,8 @@ def main():
     
     parser = argparse.ArgumentParser(description="Automated Mango Sorting System")
     parser.add_argument("--camera", type=int, default=1, help="Camera index")
-    parser.add_argument("--arm_port", type=str, default="COM5", help="ultraArm COM port")
-    parser.add_argument("--conveyor_port", type=str, default="COM4", help="Conveyor COM port")
+    parser.add_argument("--arm_port", type=str, default="COM4", help="ultraArm COM port")
+    parser.add_argument("--conveyor_port", type=str, default="COM5", help="Conveyor COM port")
     parser.add_argument("--simulate", action="store_true", help="Run without hardware connection")
     args = parser.parse_args()
 

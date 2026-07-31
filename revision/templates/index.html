@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,6 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
 </head>
+
 <body>
 
     <!-- Full-screen background -->
@@ -43,13 +45,38 @@
             </div>
         </section>
 
-        <!-- RIGHT: Video panel -->
-        <section class="glass-panel video-panel">
-            <img id="video-feed" src="/video_feed" alt="Live camera feed">
-        </section>
+        <!-- RIGHT: Counters + Video column -->
+        <div class="video-col">
+
+            <!-- Class counters -->
+            <div class="counters-row">
+                <div class="counter-card extra-class" id="cnt-extra">
+                    <span class="counter-num" id="cnt-extra-num">0</span>
+                    <span class="counter-lbl">Extra Class</span>
+                </div>
+                <div class="counter-card class-i" id="cnt-class1">
+                    <span class="counter-num" id="cnt-class1-num">0</span>
+                    <span class="counter-lbl">Class I</span>
+                </div>
+                <div class="counter-card class-ii" id="cnt-class2">
+                    <span class="counter-num" id="cnt-class2-num">0</span>
+                    <span class="counter-lbl">Class II</span>
+                </div>
+                <div class="counter-card for-processing" id="cnt-proc">
+                    <span class="counter-num" id="cnt-proc-num">0</span>
+                    <span class="counter-lbl">For Processing</span>
+                </div>
+            </div>
+
+            <!-- Video panel -->
+            <section class="glass-panel video-panel">
+                <img id="video-feed" src="/video_feed" alt="Live camera feed">
+            </section>
+        </div>
 
     </main>
 
     <script src="/static/main.js"></script>
 </body>
+
 </html>
