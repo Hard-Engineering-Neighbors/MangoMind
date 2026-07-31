@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MangoMind — Sorting Dashboard</title>
+    <meta name="description" content="Real-time mango classification and sorting monitoring dashboard powered by AI.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+    <!-- Full-screen background -->
+    <div class="bg"></div>
+
+    <!-- Header row: logo left, status right -->
+    <header class="header">
+        <div class="logo-wrap">
+            <img src="/static/mangomind-logo.png" alt="MangoMind" class="logo">
+        </div>
+        <div class="status-pill">
+            <span class="status-dot" id="status-dot"></span>
+            <span class="status-label" id="status-label">Connecting...</span>
+        </div>
+    </header>
+
+    <!-- Two-column main area -->
+    <main class="main">
+
+        <!-- LEFT: Logs panel -->
+        <section class="glass-panel logs-panel">
+            <div class="logs-title-wrap">
+                <span class="logs-title">LOGS</span>
+            </div>
+            <div class="table-head">
+                <span>CLASSIFICATION</span>
+                <span>TIMESTAMP</span>
+            </div>
+            <div class="log-list" id="logs-container">
+                <p class="log-empty" id="logs-empty">Waiting for first mango...</p>
+            </div>
+        </section>
+
+        <!-- RIGHT: Video panel -->
+        <section class="glass-panel video-panel">
+            <img id="video-feed" src="/video_feed" alt="Live camera feed">
+        </section>
+
+    </main>
+
+    <script src="/static/main.js"></script>
+</body>
+</html>

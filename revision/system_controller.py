@@ -1,8 +1,13 @@
 import cv2
+import numpy as np
 import time
+import queue
 import argparse
+import datetime
 import threading
+from pathlib import Path
 from ultralytics import YOLO
+from flask import Flask, Response, render_template, stream_with_context
 
 try:
     from pymycobot.conveyor_api import ConveyorAPI
@@ -13,6 +18,125 @@ except ImportError:
     ultraArm = None
 
 from vision_classifier2 import build_category_map, accumulate_areas, classify_mango, pixel_to_cm2
+
+# ─────────────────────────────────────────────────────────────────────────────
+# FLASK WEB SERVER
+# Runs in a background thread. Provides:
+#   /              → dashboard HTML
+#   /video_feed    → MJPEG stream of the annotated frame
+#   /log_stream    → SSE stream of classification events
+#
+# FPS note: JPEG encoding is done in a dedicated thread (not the main loop)
+# so the YOLO inference loop is never blocked by web I/O.
+# ─────────────────────────────────────────────────────────────────────────────
+_latest_frame = None            # bytes (JPEG) – set by the encoder thread
+_frame_lock   = threading.Lock()
+_frame_queue  = queue.Queue(maxsize=2)  # raw BGR frames from the main loop
+_sse_clients: list[queue.Queue] = []   # one queue per connected browser tab
+_sse_lock = threading.Lock()
+
+# Templates are in the same directory as this script
+_TEMPLATE_DIR = str(Path(__file__).parent / "templates")
+_STATIC_DIR   = str(Path(__file__).parent / "static")
+
+app = Flask(__name__, template_folder=_TEMPLATE_DIR, static_folder=_STATIC_DIR)
+app.logger.disabled = True   # silence Flask request logs in the terminal
+
+
+import logging
+log = logging.getLogger('werkzeug')
+log.setLevel(logging.ERROR)  # only show errors, not every HTTP request
+
+
+def _encoder_thread():
+    """Background thread: pulls raw BGR frames from _frame_queue,
+    encodes them as JPEG, and stores the result in _latest_frame.
+    Runs independently of the main YOLO loop — zero latency impact."""
+    global _latest_frame
+    while True:
+        frame_bgr = _frame_queue.get()   # blocks until a frame arrives
+        if frame_bgr is None:
+            break  # sentinel: shut down
+        ret, buf = cv2.imencode('.jpg', frame_bgr, [cv2.IMWRITE_JPEG_QUALITY, 75])
+        if ret:
+            with _frame_lock:
+                _latest_frame = buf.tobytes()
+
+
+def _web_push_frame(frame_bgr):
+    """Drop a frame into the encoder queue (non-blocking — never stalls the main loop)."""
+    try:
+        _frame_queue.put_nowait(frame_bgr)   # discard if encoder is behind
+    except queue.Full:
+        pass
+
+
+def _web_push_scan(classification, cosmetic_cm2, lenticel_percent, has_critical_defect):
+    """Broadcast a scan event to all connected SSE clients."""
+    import json
+    payload = json.dumps({
+        "classification":    classification,
+        "cosmetic_cm2":      round(cosmetic_cm2, 2),
+        "lenticel_percent":  round(lenticel_percent, 1),
+        "has_critical_defect": has_critical_defect,
+        "timestamp":         datetime.datetime.now().isoformat(),
+    })
+    event = f"event: scan\ndata: {payload}\n\n"
+    with _sse_lock:
+        for q in _sse_clients:
+            try:
+                q.put_nowait(event)
+            except queue.Full:
+                pass
+
+
+@app.route('/')
+def index():
+    return render_template('index.html')
+
+
+@app.route('/video_feed')
+def video_feed():
+    def gen():
+        while True:
+            with _frame_lock:
+                frame = _latest_frame
+            if frame:
+                yield (b'--frame\r\nContent-Type: image/jpeg\r\n\r\n' + frame + b'\r\n')
+            time.sleep(0.033)  # ~30 fps
+    return Response(stream_with_context(gen()),
+                    mimetype='multipart/x-mixed-replace; boundary=frame')
+
+
+@app.route('/log_stream')
+def log_stream():
+    q = queue.Queue(maxsize=50)
+    with _sse_lock:
+        _sse_clients.append(q)
+
+    def gen():
+        # Send initial heartbeat so browser knows connection is live
+        yield "event: heartbeat\ndata: ok\n\n"
+        try:
+            while True:
+                try:
+                    msg = q.get(timeout=15)  # send heartbeat if idle
+                    yield msg
+                except queue.Empty:
+                    yield "event: heartbeat\ndata: ok\n\n"
+        except GeneratorExit:
+            pass
+        finally:
+            with _sse_lock:
+                try:
+                    _sse_clients.remove(q)
+                except ValueError:
+                    pass
+
+    return Response(stream_with_context(gen()),
+                    mimetype='text/event-stream',
+                    headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
+
 
 # Movement Sets for the 3 Bins
 MOVEMENT_SETS = {
@@ -173,19 +297,42 @@ def main():
 
     category_map = build_category_map(model.names)
     
+    # Try to open the requested camera index; in simulate mode, auto-probe 0-3 if it fails
     cap = cv2.VideoCapture(args.camera)
     if not cap.isOpened():
-        print(f"Error: Could not open camera {args.camera}.")
-        return
+        if args.simulate:
+            print(f"Camera {args.camera} not found. Probing indices 0-3...")
+            for idx in range(4):
+                cap = cv2.VideoCapture(idx)
+                if cap.isOpened():
+                    print(f"Using camera index {idx}.")
+                    break
+            else:
+                cap = None  # No camera found — use placeholder frame
+                print("No camera found. Using a blank placeholder frame for the web feed.")
+        else:
+            print(f"Error: Could not open camera {args.camera}.")
+            return
+
+    # Build a placeholder black frame for when no camera is available
+    PLACEHOLDER_FRAME = None
+    if cap is None:
+        PLACEHOLDER_FRAME = np.zeros((480, 640, 3), dtype=np.uint8)
+        cv2.putText(PLACEHOLDER_FRAME, "No Camera (Simulate Mode)", (80, 240),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.9, (100, 100, 100), 2)
 
     cv2.namedWindow('Automated Mango Sorter')
     cv2.setMouseCallback('Automated Mango Sorter', mouse_callback)
 
     # Trigger Line X-coordinate
     # We trigger when the mango's bounding box center moves from right to left across this line.
-    ret, frame = cap.read()
-    if not ret:
-        return
+
+    if cap is not None:
+        ret, frame = cap.read()
+        if not ret:
+            frame = PLACEHOLDER_FRAME
+    else:
+        frame = PLACEHOLDER_FRAME
     frame_width = frame.shape[1]
     trigger_line_x = frame_width // 2  # Center of the screen
     
@@ -197,9 +344,14 @@ def main():
     display_time = 0
 
     while True:
-        ret, frame = cap.read()
-        if not ret:
-            break
+        if cap is not None:
+            ret, frame = cap.read()
+            if not ret:
+                break
+        else:
+            # No camera — use placeholder and simulate at ~30fps
+            frame = PLACEHOLDER_FRAME.copy()
+            time.sleep(0.033)
             
         display_frame = frame.copy()
         
@@ -254,6 +406,9 @@ def main():
                     current_class_display = classification
                     display_time = time.time()
                     
+                    # Push classification data to the web dashboard
+                    _web_push_scan(classification, cosmetic_cm2, lenticel_percent, has_critical_defect)
+                    
                     if classification == "Extra Class":
                         print("Extra Class - letting it pass to end bin.")
                         # Reset is_sorting quickly since no arm action is needed
@@ -287,6 +442,9 @@ def main():
         if is_sorting:
             cv2.putText(display_frame, "PROCESSING / SORTING...", (20, 100), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 255), 2)
 
+        # Push the annotated frame to the web dashboard (MJPEG stream)
+        _web_push_frame(display_frame)
+
         cv2.imshow('Automated Mango Sorter', display_frame)
 
         if cv2.waitKey(1) & 0xFF == ord('q'):
@@ -294,8 +452,20 @@ def main():
 
     if conveyor:
         conveyor.stop()
-    cap.release()
+    if cap is not None:
+        cap.release()
     cv2.destroyAllWindows()
 
 if __name__ == "__main__":
+    # Start the JPEG encoder thread (decouples web I/O from YOLO inference)
+    enc = threading.Thread(target=_encoder_thread, daemon=True)
+    enc.start()
+
+    # Start Flask web server in a background thread so it doesn't block the main loop
+    flask_thread = threading.Thread(
+        target=lambda: app.run(host='0.0.0.0', port=5000, threaded=True, use_reloader=False),
+        daemon=True
+    )
+    flask_thread.start()
+    print("\n\U0001f310 Web dashboard running at http://localhost:5000")
     main()
