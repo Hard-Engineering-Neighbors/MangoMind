@@ -343,6 +343,12 @@ def main():
     current_class_display = ""
     display_time = 0
 
+    # Multi-frame accumulation buffer
+    # Collects raw pixel-area measurements while the mango approaches the trigger line.
+    # When the mango crosses, these are averaged and classified once.
+    _accum_buf = {"mango": [], "cosmetic": [], "lenticel": [], "critical": []}
+    _mango_approaching = False
+
     while True:
         if cap is not None:
             ret, frame = cap.read()
@@ -385,42 +391,70 @@ def main():
         color = (0, 0, 255) if is_sorting else (0, 255, 0)
         cv2.line(display_frame, (trigger_line_x, 0), (trigger_line_x, frame.shape[0]), color, 2)
         
-        # Trigger Condition: Mango center has crossed the trigger line (moving right to left)
+        # Multi-frame accumulation + trigger logic
         if mango_center_x is not None and not is_sorting:
-            if mango_center_x < trigger_line_x:
+            # Compute segmentation areas for this frame
+            areas, _ = accumulate_areas(result, category_map)
+
+            if mango_center_x >= trigger_line_x and areas["mango"] > 0:
+                # Mango is approaching but hasn't crossed yet — accumulate
+                _accum_buf["mango"].append(areas["mango"])
+                _accum_buf["cosmetic"].append(areas["cosmetic"] + areas["necrotic"])
+                _accum_buf["lenticel"].append(areas["lenticel"])
+                _accum_buf["critical"].append(1 if areas["critical"] > 0 else 0)
+                _mango_approaching = True
+
+            elif mango_center_x < trigger_line_x:
+                # Mango crossed the trigger line — classify using averaged data
                 is_sorting = True
-                
-                # We have our trigger! Calculate classification
-                areas, _ = accumulate_areas(result, category_map)
-                mango_area_px = areas["mango"]
-                cosmetic_area_px = areas["cosmetic"] + areas["necrotic"]
-                lenticel_area_px = areas["lenticel"]
-                has_critical_defect = areas["critical"] > 0
-                
-                if mango_area_px > 0:
-                    cosmetic_cm2 = pixel_to_cm2(cosmetic_area_px)
-                    lenticel_percent = (lenticel_area_px / mango_area_px) * 100
+
+                # Include this final frame in the buffer if valid
+                if areas["mango"] > 0:
+                    _accum_buf["mango"].append(areas["mango"])
+                    _accum_buf["cosmetic"].append(areas["cosmetic"] + areas["necrotic"])
+                    _accum_buf["lenticel"].append(areas["lenticel"])
+                    _accum_buf["critical"].append(1 if areas["critical"] > 0 else 0)
+
+                n_frames = len(_accum_buf["mango"])
+                if n_frames > 0:
+                    avg_mango_px    = sum(_accum_buf["mango"])    / n_frames
+                    avg_cosmetic_px = sum(_accum_buf["cosmetic"]) / n_frames
+                    avg_lenticel_px = sum(_accum_buf["lenticel"]) / n_frames
+                    has_critical_defect = sum(_accum_buf["critical"]) > n_frames / 2  # majority
+
+                    cosmetic_cm2 = pixel_to_cm2(avg_cosmetic_px)
+                    lenticel_percent = (avg_lenticel_px / avg_mango_px) * 100
                     classification = classify_mango(cosmetic_cm2, lenticel_percent, has_critical_defect)
-                    
-                    print(f"Triggered! Classified as: {classification}")
+
+                    print(f"Triggered! Classified as: {classification} (averaged over {n_frames} frames)")
                     current_class_display = classification
                     display_time = time.time()
-                    
+
                     # Push classification data to the web dashboard
                     _web_push_scan(classification, cosmetic_cm2, lenticel_percent, has_critical_defect)
-                    
+
                     if classification == "Extra Class":
                         print("Extra Class - letting it pass to end bin.")
-                        # Reset is_sorting quickly since no arm action is needed
                         threading.Timer(2.0, lambda: globals().update(is_sorting=False)).start()
                     else:
                         set_id = CLASS_TO_SET.get(classification)
                         if set_id:
                             movement_set = MOVEMENT_SETS[set_id]
-                            # Spawn thread to handle delay and hardware control
                             threading.Thread(target=execute_sorting_sequence, args=(arm, conveyor, movement_set)).start()
                         else:
                             is_sorting = False
+                else:
+                    # No accumulated data (edge case) — skip this trigger
+                    is_sorting = False
+
+                # Reset buffer for the next mango
+                _accum_buf = {"mango": [], "cosmetic": [], "lenticel": [], "critical": []}
+                _mango_approaching = False
+
+        elif _mango_approaching and not is_sorting:
+            # Mango disappeared from frame without crossing — reset buffer
+            _accum_buf = {"mango": [], "cosmetic": [], "lenticel": [], "critical": []}
+            _mango_approaching = False
 
         # Draw overlays
         annotated_scan = result.plot()
